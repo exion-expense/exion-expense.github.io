@@ -1,6 +1,6 @@
 // ใช้ร่วมหน้าใบสำคัญจ่าย (ใบฟ้า): ป้ายสถานะ / แถวรายการ / ใบฟ้าสำหรับพิมพ์
-import { api, money, fmtDate, esc } from '../core.js?v=10.4.33';
-import { icon, catIcon } from '../ui.js?v=10.4.33';
+import { api, money, fmtDate, esc } from '../core.js?v=10.4.34';
+import { icon, catIcon } from '../ui.js?v=10.4.34';
 
 export const KIND = { PCJ: 'มี Job', PCN: 'ทั่วไป', ADV: 'Advance' };
 /** ใบทดลอง (ลบทิ้งทีหลัง) */
@@ -154,7 +154,9 @@ export function lineDept(v, l) { return String(l?.dept || v.deptCode || '').toUp
 export function deptInfo(v) {
   const codes = [...new Set((v.lines || []).map((l) => lineDept(v, l)).filter(Boolean))];
   const mixed = codes.length > 1;
-  return { mixed, codes, label: mixed ? codes.join(' / ') : (v.deptName || v.department || '') };
+  // code = ข้อความในช่อง แผนก / DEPARTMENT ของใบฟ้า: รหัสแผนก (เช่น S-MGT) ตามที่บัญชีใช้ลงระบบ · ใบที่ไม่มีรหัส = ชื่อแผนกตามเดิม
+  return { mixed, codes, label: mixed ? codes.join(' / ') : (v.deptName || v.department || ''),
+    code: mixed ? codes.join(' / ') : (String(v.deptCode || '').toUpperCase() || v.deptName || v.department || '') };
 }
 
 /** HTML ใบฟ้า (ใช้ทั้งดูตัวอย่างและพิมพ์) · No. = เลขของบัญชี (กรอกเอง) · ID document = เลขใบในระบบ */
@@ -199,7 +201,7 @@ export function voucherHtml(v, { size = 'half', color = 'blue', rows = 0 } = {})
       </tbody>
     </table>
     <div class="pv-foot">
-      <div><small>แผนก / DEPARTMENT</small><span class="pen">${esc(dpt.label)}</span></div>
+      <div><small>แผนก / DEPARTMENT</small><span class="pen">${esc(dpt.code)}</span></div>
       <div><small>ใบสั่งซื้อ / PO NO.</small><span class="pen">${esc(v.poNo || '')}</span></div>
       <div><small>โครงการ / JOB NO.</small><span class="pen">${esc(v.jobNo || '')}</span></div>
       <div><small>ใบประมาณต้นทุน / COST SHEET NO.</small><span class="pen">${esc(v.costSheetNo || '')}</span></div>
