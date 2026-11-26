@@ -103,15 +103,26 @@ async function callFn(name, body, { raw = false, anon = false } = {}) {
 }
 
 // ─────────────── ล็อกอิน ───────────────
+// กุญแจประจำเครื่อง: เซิร์ฟเวอร์ให้มาหลังเข้าสำเร็จ → ส่งกลับไปตอนล็อกอิน / กรอกรหัสชั่วคราว / กดลืมรหัสครั้งถัดไป
+//  · เครื่องที่เคยเข้าบัญชีนี้สำเร็จ ไม่ติดล็อกที่คนอื่นใส่รหัสผิดใส่อีเมลนี้ (ใช้ตัวนับของเครื่องเอง)
+//  · ไม่ใช่รหัสผ่าน เข้าระบบแทนรหัสไม่ได้ · เก็บแยกตามอีเมล · ไม่ลบตอนออกจากระบบ (ชื่อไม่ขึ้นต้นด้วย exion_)
+const devKey = (email) => 'exion-dev:' + String(email || '').trim().toLowerCase();
+const devGet = (email) => { try { return localStorage.getItem(devKey(email)) || ''; } catch { return ''; } };
+const devPut = (email, out) => { try { if (out && out.device) localStorage.setItem(devKey(email), String(out.device)); } catch { /* */ } return out; };
 export const auth = {
   get user() { return state.session; },
   /** ลืมรหัส → {mode: 'email'|'code', message} (ตอบเหมือนกันทุกอีเมล) */
-  requestReset: (email) => callFn('auth', { action: 'request_reset', email, redirectTo: location.origin + location.pathname + '?recovery=1' }, { anon: true }),
+  requestReset: (email) => callFn('auth', { action: 'request_reset', email, redirectTo: location.origin + location.pathname + '?recovery=1', device: devGet(email) }, { anon: true }),
   /** ตั้งรหัสใหม่หลังกดลิงก์ในอีเมล (ใช้ session จากลิงก์) */
-  resetWithSession: (password) => callFn('auth', { action: 'reset_with_session', password }),
-  async login(email, password) { return applySession(await callFn('auth', { action: 'login', email, password }, { anon: true })); },
-  async setPassword(email, code, password) { return applySession(await callFn('auth', { action: 'set_password', email, code, password }, { anon: true })); },
-  async firstSetup(email, password) { return applySession(await callFn('auth', { action: 'first_setup', email, password }, { anon: true })); },
+  async resetWithSession(password) {
+    const out = devPut(state.session?.email, await callFn('auth', { action: 'reset_with_session', password }));
+    // เซิร์ฟเวอร์ออก session ปกติมาให้ → ใช้แทน session จากลิงก์อีเมล (โหมดเข้มของฐานข้อมูลไม่รับ session จากลิงก์)
+    if (out.session && !MOCK) await applySession(out);
+    return out;
+  },
+  async login(email, password) { return applySession(devPut(email, await callFn('auth', { action: 'login', email, password, device: devGet(email) }, { anon: true }))); },
+  async setPassword(email, code, password) { return applySession(devPut(email, await callFn('auth', { action: 'set_password', email, code, password, device: devGet(email) }, { anon: true }))); },
+  async firstSetup(email, password) { return applySession(devPut(email, await callFn('auth', { action: 'first_setup', email, password, device: devGet(email) }, { anon: true }))); },
   issueCode: (targetEmail) => callFn('auth', { action: 'issue_code', targetEmail }),
   async logout() {
     clearCache();

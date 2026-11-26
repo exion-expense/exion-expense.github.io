@@ -2,8 +2,8 @@
 //  shell.js — โครงหน้าแอป (เมนูข้าง / แถบล่าง / กระดิ่ง) + ตัวเปลี่ยนหน้า (hash router)
 //  เพิ่มหน้าใหม่: ใส่ใน ROUTES แล้วสร้างไฟล์ js/pages/<ชื่อ>.js ที่ export render(ctx)
 // ════════════════════════════════════════════════════════════════════
-import { api, auth, state, loadProfile, loadCategories, esc, initials, roleLabel, timeAgo, fmtDate, cfg, MOCK_MODE } from './core.js?v=10.4.32';
-import { icon, sheet, toast, errorBox, skeleton, $ } from './ui.js?v=10.4.32';
+import { api, auth, state, loadProfile, loadCategories, esc, initials, roleLabel, timeAgo, fmtDate, cfg, MOCK_MODE } from './core.js?v=10.4.33';
+import { icon, sheet, toast, errorBox, skeleton, $ } from './ui.js?v=10.4.33';
 
 const r = (p) => p || {};
 const isApprover = (p) => r(p.role).isManager || r(p.role).isSenior || r(p.role).isGM;
@@ -104,7 +104,7 @@ async function route() {
   const app = document.getElementById('app');
   if (!auth.user) {
     closeBell();
-    const m = await import('./pages/login.js?v=10.4.32');
+    const m = await import('./pages/login.js?v=10.4.33');
     if (seq !== renderSeq) return;
     document.title = 'เข้าสู่ระบบ · EXION Expense';
     return m.render({ el: app, query, go, onLoggedIn: () => { const back = sessionStorage.getItem('exion_after_login'); sessionStorage.removeItem('exion_after_login'); go(back && back !== '/login' ? back : '/'); } });
@@ -116,7 +116,8 @@ async function route() {
   try { profile = await loadProfile(); loadCategories().catch(() => {}); }
   catch (e) {
     if (seq !== renderSeq) return;
-    if (/ไม่พบพนักงาน|ไม่ได้เปิดใช้งาน|ผูก/.test(e.message)) { await auth.logout(); toast(e.message, 'bad'); return go('/login'); }
+    // session ใช้ไม่ได้ (บัญชีไม่ผูก / ฐานข้อมูลไม่รับ session นี้) → กลับหน้าเข้าสู่ระบบ ไม่ค้างที่หน้าข้อผิดพลาด
+    if (/ไม่พบพนักงาน|ไม่ได้เปิดใช้งาน|ผูก|กรุณาเข้าสู่ระบบ/.test(e.message)) { await auth.logout(); toast(e.message, 'bad'); return go('/login'); }
     app.innerHTML = `<div class="main">${''}</div>`; errorBox(app.firstChild, e, () => route()); return;
   }
   const { rt, params } = hit;
@@ -154,7 +155,7 @@ async function route() {
 
 // ─────────────── เวอร์ชันแอป ───────────────
 // เปลี่ยนพร้อม sw.js / index.html ทุกครั้งที่อัปเว็บ (ใช้ต่อท้ายไฟล์ทุกไฟล์ที่ import → ได้ไฟล์ชุดเดียวกันเสมอ)
-const APP_V = '10.4.32';
+const APP_V = '10.4.33';
 let verAt = 0, verNew = false;
 async function newerVersion() {
   if (verNew) return true;
