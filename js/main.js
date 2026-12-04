@@ -1,6 +1,6 @@
 // จุดเริ่มแอป
-import { initClient, cfg } from './core.js?v=10.4.36';
-import { start } from './shell.js?v=10.4.36';
+import { initClient, cfg } from './core.js?v=10.4.37';
+import { start } from './shell.js?v=10.4.37';
 
 (async () => {
   // กันเว็บอื่นเอาหน้านี้ไปฝังหลอกให้กด (clickjacking)

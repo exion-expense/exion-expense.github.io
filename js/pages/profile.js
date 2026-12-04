@@ -1,7 +1,7 @@
 // โปรไฟล์ · ลายเซ็น · ขอเบิกรายเดือน (ใช้ทั้ง /profile และ /petty/profile — ฝั่งเงินสดย่อยไม่มีส่วนขอเบิกรายเดือน)
-import { api, auth, loadProfile, money, fmtDate, fmtDateTime, esc, initials, roleLabel, monthLabel, catName, exportStage, statusBadge } from '../core.js?v=10.4.36';
-import { icon, catIcon, toast, toastError, confirmBox, sheet, busy, withBtn, signaturePad, monthNav, shiftMonth, empty, on, debounce } from '../ui.js?v=10.4.36';
-import { showSheetPreview } from './sheet-preview.js?v=10.4.36';
+import { api, auth, loadProfile, money, fmtDate, fmtDateTime, esc, initials, roleLabel, monthLabel, catName, exportStage, statusBadge } from '../core.js?v=10.4.37';
+import { icon, catIcon, toast, toastError, confirmBox, sheet, busy, withBtn, signaturePad, monthNav, shiftMonth, empty, on, debounce } from '../ui.js?v=10.4.37';
+import { showSheetPreview } from './sheet-preview.js?v=10.4.37';
 
 export async function render(ctx) {
   const { el } = ctx;
@@ -124,6 +124,7 @@ export async function render(ctx) {
     box.innerHTML = `<div class="card">${head}
       <div class="pad stack">
         ${isFuture() ? `<div class="alert neutral">${icon('info')}<div>ยังไม่ถึงรอบเดือนนี้</div></div>` : ''}
+        ${st.autoPrev && st.autoPrev === st.y * 12 + st.m ? `<div class="alert warn">${icon('calendar')}<div><b>ต้นเดือน — เปิดรอบ ${esc(monthLabel(st.y, st.m, true))} ให้ก่อน</b> เพราะรอบนี้ยังไม่ได้ส่ง<br><span class="text-sm">ถ้าจะส่งรอบเดือนนี้ กดลูกศร › ด้านบน</span></div></div>` : ''}
         ${rej ? `<div class="alert bad">${icon('x-circle')}<div><b>รอบนี้เคยไม่อนุมัติ</b>${rej.approver_remark ? ` — ${esc(rej.approver_remark)}` : ''}<br><span class="text-sm">แก้ไขรายการแล้วส่งขออนุมัติใหม่ได้</span></div></div>` : ''}
         <dl class="kv tight">
           <dt>รอบปกติ</dt><dd>${esc(i.rangeLabel)}</dd>
@@ -288,7 +289,13 @@ export async function render(ctx) {
   if (!petty) {
     // โหลดพร้อมกัน: ประวัติ + ข้อมูลรอบ + ค่าเหมาจ่าย
     api.rpc('get_my_allowance', {}, { ttl: 600 }).then((a) => { st.allowance = a; if (ctx.alive() && st.pv) paintPreview(); }).catch(() => {});
-    await Promise.all([loadExports(), loadPeriod()]);
+    await loadExports();
+    // ต้นเดือน (วันที่ 1–10) และรอบเดือนก่อนยังไม่ได้ส่ง (หรือเคยไม่อนุมัติ) → เปิดรอบเดือนก่อนให้ กันส่งผิดเดือน (เคสลืมส่งรอบ พ.ย. มากดต้น ธ.ค. 69)
+    if (now.getDate() <= 10) {
+      const [py, pm] = shiftMonth(curY, curM, -1);
+      if (!(st.exports || []).some((e) => e.year === py && e.month === pm && e.overall_status !== 'Rejected')) { st.y = py; st.m = pm; st.autoPrev = py * 12 + pm; }
+    }
+    await loadPeriod();
   }
   await sigJob;
 
