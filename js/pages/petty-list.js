@@ -1,6 +1,6 @@
 // รายการเงินสดย่อย (สมุดบัญชีกล่อง) — กรองตามขอบเขต/สถานะ/ประเภท/คำค้น · ดูรายละเอียด + ยกเลิกคำขอของตัวเอง
-import { api, money, fmtDate, fmtDateTime, monthLabel, esc, catName, statusBadge, loadPettyCategories } from '../core.js?v=10.4.34';
-import { icon, catIcon, toast, toastError, confirmBox, withBtn, sheet, thumbs, hydrateThumbs, empty, errorBox, skeleton, on, debounce, $ } from '../ui.js?v=10.4.34';
+import { api, money, fmtDate, fmtDateTime, monthLabel, esc, catName, statusBadge, loadPettyCategories } from '../core.js?v=10.4.36';
+import { icon, catIcon, toast, toastError, confirmBox, withBtn, sheet, thumbs, hydrateThumbs, empty, errorBox, skeleton, on, debounce, $ } from '../ui.js?v=10.4.36';
 
 const FUND_KEY = 'exion_petty_fund';
 function fundId() { try { return localStorage.getItem(FUND_KEY) || null; } catch { return null; } }
@@ -57,7 +57,7 @@ export async function render(ctx) {
     const stat = (l, v, cls = '') => `<div class="stat ${cls}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
     $('[data-kpi]', el).innerHTML = d.canSeeAll && st.scope === 'all'
       ? stat('เงินในกล่อง', money(bal.cash, 0), bal.lowCash ? 'warn' : 'ok') + stat('จ่ายออกแล้ว', money(sum((x) => x.type === 'OUT' && x.status === 'Paid'), 0))
-        + stat('เติมเข้ากล่อง', money(sum((x) => x.type === 'IN' && x.status === 'Paid'), 0)) + stat('รออนุมัติ / รอจ่าย', money(sum((x) => x.type === 'OUT' && (x.status === 'Pending' || x.status === 'Approved')), 0), 'warn')
+        + stat('เติมเข้ากล่อง', money(sum((x) => x.type === 'IN' && x.status === 'Paid' && !isAdvRet(x)), 0)) + stat('รออนุมัติ / รอจ่าย', money(sum((x) => x.type === 'OUT' && (x.status === 'Pending' || x.status === 'Approved')), 0), 'warn')
       : stat('รายการทั้งหมด', money(all.length, 0)) + stat('รออนุมัติ', money(sum((x) => x.status === 'Pending'), 0), 'warn')
         + stat('อนุมัติ · รอรับเงิน', money(sum((x) => x.status === 'Approved'), 0)) + stat('ได้รับเงินแล้ว', money(sum((x) => x.type === 'OUT' && x.status === 'Paid'), 0), 'ok');
   }
@@ -144,11 +144,14 @@ export async function render(ctx) {
   return () => offs.forEach((f) => f());
 }
 
+// 0092: รายการคืนเงิน advance (พนักงานโอนคืนบริษัท) — แสดงในสมุดเหมือนเดิม แต่ไม่นับเข้ากล่อง
+const isAdvRet = (x) => x.type === 'IN' && String(x.category || '').toUpperCase() === 'ADVRET';
+
 // ยอดคงเหลือหลังแต่ละรายการที่จ่าย/รับแล้ว (เรียงตามเวลาที่จ่ายจริง)
 function runningBalance(items) {
   const paid = items.filter((x) => x.status === 'Paid').sort((a, b) => new Date(a.paid_at || a.created_at) - new Date(b.paid_at || b.created_at));
   const m = new Map(); let bal = 0;
-  paid.forEach((x) => { const a = Number(x.amount) || 0; bal += x.type === 'OUT' ? -a : a; m.set(x.id, bal); });
+  paid.forEach((x) => { const a = Number(x.amount) || 0; if (!isAdvRet(x)) bal += x.type === 'OUT' ? -a : a; m.set(x.id, bal); });   // 0092: เงินคืน advance ไม่เข้ากล่อง
   return m;
 }
 
@@ -165,11 +168,12 @@ function row(x, { who = false, after } = {}) {
 function signed(x) {
   const a = Number(x.amount) || 0;
   const v = x.type === 'OUT' ? -a : a;      // IN = บวก · ADJUST ตามเครื่องหมายของยอด
-  const dead = x.status === 'Rejected' || x.status === 'Cancelled';   // ไม่มีผลกับยอดกล่อง
+  const dead = x.status === 'Rejected' || x.status === 'Cancelled' || isAdvRet(x);   // ไม่มีผลกับยอดกล่อง (0092: เงินคืน advance โอนเข้าบัญชีบริษัท)
   return `<span class="amount ${dead ? 'faint' : v > 0 ? 'ok-text' : ''}">${v > 0 ? '+' : '−'}${money(Math.abs(v))}</span>`;
 }
 function badge(x) {
   if (x.type === 'ADJUST') return statusBadge('Paid', 'ปรับยอดแล้ว');
+  if (isAdvRet(x) && x.status === 'Paid') return statusBadge('Paid', 'โอนคืนบริษัท');
   if (x.type === 'IN' && x.status === 'Paid') return statusBadge('Paid', 'เข้ากล่องแล้ว');
   if (x.type === 'IN' && x.status === 'Approved') return statusBadge('Approved', 'อนุมัติ · รอรับเงิน');
   if (x.type === 'OUT' && x.status === 'Approved') return statusBadge('Approved', 'อนุมัติ · รอรับเงินสด');

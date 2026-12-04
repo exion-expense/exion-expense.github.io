@@ -1,6 +1,6 @@
 // หน้าแรกเงินสดย่อย — เงินในกล่อง / ทางลัด / คำขอล่าสุด / งานที่รอ (ผู้อนุมัติ, คนถือกล่อง)
-import { api, money, fmtDate, esc, catName, statusBadge, loadPettyCategories } from '../core.js?v=10.4.34';
-import { icon, catIcon, empty, errorBox, skeleton, on } from '../ui.js?v=10.4.34';
+import { api, money, fmtDate, esc, catName, statusBadge, loadPettyCategories } from '../core.js?v=10.4.36';
+import { icon, catIcon, empty, errorBox, skeleton, on } from '../ui.js?v=10.4.36';
 
 // กล่องเงินที่เลือกไว้ (ใช้ร่วมทุกหน้าเงินสดย่อย) · ว่าง = กล่องหลัก
 const FUND_KEY = 'exion_petty_fund';
@@ -157,11 +157,12 @@ function row(x, { who = false, href = '' } = {}) {
 function signed(x) {
   const a = Number(x.amount) || 0;
   const v = x.type === 'OUT' ? -a : a;      // IN = บวก · ADJUST ตามเครื่องหมายของยอด
-  const dead = x.status === 'Rejected' || x.status === 'Cancelled';   // ไม่มีผลกับยอดกล่อง
+  const dead = x.status === 'Rejected' || x.status === 'Cancelled' || (x.type === 'IN' && String(x.category || '').toUpperCase() === 'ADVRET');   // ไม่มีผลกับยอดกล่อง (0092: เงินคืน advance)
   return `<span class="amount ${dead ? 'faint' : v > 0 ? 'ok-text' : ''}">${v > 0 ? '+' : '−'}${money(Math.abs(v))}</span>`;
 }
 function badge(x) {
   if (x.type === 'ADJUST') return statusBadge('Paid', 'ปรับยอดแล้ว');
+  if (x.type === 'IN' && String(x.category || '').toUpperCase() === 'ADVRET' && x.status === 'Paid') return statusBadge('Paid', 'โอนคืนบริษัท');   // 0092: ไม่เข้ากล่อง
   if (x.type === 'IN' && x.status === 'Paid') return statusBadge('Paid', 'เข้ากล่องแล้ว');
   if (x.type === 'IN' && x.status === 'Approved') return statusBadge('Approved', 'อนุมัติ · รอรับเงิน');
   if (x.type === 'OUT' && x.status === 'Approved') return statusBadge('Approved', 'อนุมัติ · รอรับเงินสด');

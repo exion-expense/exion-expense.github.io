@@ -1,7 +1,7 @@
 // คำขอของฉัน — กรองตามสถานะ / ค้นหา / จัดกลุ่มรายเดือน · แตะดูรายละเอียด แก้ไข ลบ
-import { api, state, money, kmText, esc, fmtDate, fmtDateTime, catName, catInfo, monthLabel, requestBadge, loadCategories } from '../core.js?v=10.4.34';
-import { icon, catIcon, requestRow, toast, toastError, confirmBox, promptBox, sheet, busy, empty, skeleton, thumbs, hydrateThumbs, receiptPicker, on, debounce, $, $$ } from '../ui.js?v=10.4.34';
-import { catPickerHtml, fieldsHtml, applyCat, validateItem, showErrors, clearError, catFlags, fuelBox, pickFields, loadVisitRules, entWarn, isPrinciple, useJobNone } from './submit.js?v=10.4.34';
+import { api, state, money, kmText, esc, fmtDate, fmtDateTime, catName, catInfo, monthLabel, requestBadge, loadCategories } from '../core.js?v=10.4.36';
+import { icon, catIcon, requestRow, toast, toastError, confirmBox, promptBox, sheet, busy, empty, skeleton, thumbs, hydrateThumbs, receiptPicker, on, debounce, $, $$ } from '../ui.js?v=10.4.36';
+import { catPickerHtml, fieldsHtml, applyCat, validateItem, showErrors, clearError, catFlags, fuelBox, pickFields, loadVisitRules, entWarn, isPrinciple, useJobNone } from './submit.js?v=10.4.36';
 
 const FILTERS = [['all', 'ทั้งหมด'], ['pending', 'รออนุมัติ'], ['approved', 'อนุมัติแล้ว'], ['rejected', 'ไม่อนุมัติ'], ['pre', 'งบล่วงหน้า']];
 
@@ -99,6 +99,8 @@ export async function render(ctx) {
     return S.names;
   }
   const locked = (r) => !!S.settled && reqDate(r) <= S.settled;
+  // บัญชีตีกลับให้แก้ (รออนุมัติใหม่) → แก้ไขได้แม้รอบปิดแล้ว (ตรงกับ update_request ฝั่งฐานข้อมูล · 0043) · ลบยังไม่ได้
+  const acctFix = (r) => !!r.acct_returned_at && r.status === 'Pending';
 
   async function openDetail(id) {
     S.sheet?.close();
@@ -155,7 +157,8 @@ export async function render(ctx) {
         ${r.status === 'Rejected' ? `<div class="alert bad">${icon('x-circle')}<div><b>${budget ? 'ไม่อนุมัติงบ' : 'ไม่อนุมัติ'}</b><div>${reason ? 'เหตุผล: ' + esc(reason) : 'ไม่ได้ระบุเหตุผล'}</div></div></div>` : ''}
         ${r.status === 'PreApprove' && r.preapprove_status === 'Approved' ? `<div class="alert ok">${icon('check-circle')}<span>อนุมัติงบแล้ว — ใช้จ่ายแล้วกด <b>ส่งบิลจริง</b> พร้อมแนบใบเสร็จ</span></div>` : ''}
         ${fromPre ? `<div class="alert neutral">${icon('shield')}<span>บิลจริงจากงบล่วงหน้า${preBudget != null ? ` (งบ ฿${money(preBudget)})` : ''}${sibs.length > 1 ? ` · ส่ง ${sibs.length} บิล รวม ฿${money(billTotal)}` : ''}${over ? ' — <b>ยอดรวมเกินงบ</b> หัวหน้าจะเห็นตอนอนุมัติ' : ''}</span></div>` : ''}
-        ${locked(r) ? `<div class="alert neutral">${icon('lock')}<span>อยู่ในรอบที่ส่งบัญชีแล้ว (ปิดถึง ${fmtDate(S.settled)}) — แก้ไข/ลบไม่ได้</span></div>` : ''}
+        ${locked(r) ? (acctFix(r) ? `<div class="alert warn">${icon('rotate-ccw')}<span>บัญชีตีกลับให้แก้ — กด "แก้ไข" ได้ (ลบไม่ได้ เพราะอยู่ในรอบที่ปิดถึง ${fmtDate(S.settled)}) · หัวหน้าอนุมัติใหม่แล้วไปรวมใบขอเบิกรอบถัดไป</span></div>`
+          : `<div class="alert neutral">${icon('lock')}<span>อยู่ในรอบที่ส่งบัญชีแล้ว (ปิดถึง ${fmtDate(S.settled)}) — แก้ไข/ลบไม่ได้</span></div>`) : ''}
       </div>
       <div class="divider"></div>
       <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
@@ -210,7 +213,7 @@ export async function render(ctx) {
     const budget = isBudget(r);
     if (isAuto(r)) return lock ? '' : `<button type="button" class="btn btn-secondary" data-dact="autoedit">${icon('edit')} แก้ยอด</button>`;
     if (r.status === 'PreApprove' && r.preapprove_status === 'Approved') b.push(`<button type="button" class="btn btn-primary" data-dact="finalize">${icon('receipt')} ส่งบิลจริง</button>`);
-    if (!lock && !budget && r.status !== 'Rejected' && r.status !== 'Finalized') b.push(`<button type="button" class="btn btn-secondary" data-dact="edit">${icon('edit')} แก้ไข</button>`);
+    if ((!lock || acctFix(r)) && !budget && r.status !== 'Rejected' && r.status !== 'Finalized') b.push(`<button type="button" class="btn btn-secondary" data-dact="edit">${icon('edit')} แก้ไข</button>`);
     if (!budget && r.status === 'Rejected') b.push(`<button type="button" class="btn btn-secondary" data-dact="resubmit">${icon('copy')} ส่งใหม่</button>`);
     if (!lock) {
       const lbl = budget ? 'ยกเลิกงบ' : r.batch_id === 'FINALIZE-' + r.id ? 'ถอนบิล' : 'ลบ';

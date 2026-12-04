@@ -1,7 +1,7 @@
 // ใบสำคัญจ่าย — รอฉัน / ของฉัน / ทั้งหมด · ค้นหาเลขใบ, Job, PO, Cost sheet, ผู้รับเงิน · กรองตามขั้น · อนุมัติหลายใบพร้อมกัน (ยกเว้นบัญชี 1 ที่ต้องเลือก VAT ทีละใบ)
-import { api, money, esc } from '../core.js?v=10.4.34';
-import { icon, toast, confirmBox, promptBox, busy, empty, errorBox, skeleton, debounce, on, $ } from '../ui.js?v=10.4.34';
-import { STAGES, pvRow } from './pv-common.js?v=10.4.34';
+import { api, money, esc } from '../core.js?v=10.4.36';
+import { icon, toast, confirmBox, promptBox, busy, empty, errorBox, skeleton, debounce, on, $ } from '../ui.js?v=10.4.36';
+import { STAGES, pvRow } from './pv-common.js?v=10.4.36';
 
 export async function render(ctx) {
   const { el, query } = ctx;
@@ -16,7 +16,7 @@ export async function render(ctx) {
         <button type="button" data-s="mine">ของฉัน</button>
         <button type="button" data-s="all">ทั้งหมด</button>
       </div>
-      <div class="search">${icon('search')}<input class="input" type="search" data-q placeholder="ค้นหา เลขใบ / Job / PO / Cost sheet / ผู้รับเงิน" aria-label="ค้นหา" value="${esc(st.q)}"></div>
+      <div class="search">${icon('search')}<input class="input" type="search" data-q placeholder="ค้นหา เลขใบ / Job / PO / Cost sheet / ผู้รับเงิน / คนเบิก / คนกรอกแทน" aria-label="ค้นหา" value="${esc(st.q)}"></div>
       <a class="btn btn-primary" href="#/petty/request">${icon('plus')} เบิกใหม่</a>
       <a class="btn btn-secondary hidden" href="#/pv/dashboard" data-dash>${icon('chart')} Dashboard</a>
       <a class="btn btn-secondary hidden" href="#/pv/report" data-report>${icon('file')} รายการที่จ่ายแล้ว</a>

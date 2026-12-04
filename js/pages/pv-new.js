@@ -1,9 +1,9 @@
 // ขอเบิก Petty Cash (ใบสำคัญจ่าย) — ค่าใช้จ่าย / Advance entertain · เลือกหมวดทุกบรรทัด · HR กรอกแทนได้ · แก้ใบที่ถูกตีกลับ (?id=)
 // บัญชีแก้ไขใบ (?id=&fin=1): แก้ได้ทุกช่อง + VAT / หัก ณ ที่จ่าย + รหัสแผนก · ไม่เริ่มสายอนุมัติใหม่
 // บัญชี (ทั้งตอนเบิกเอง / กรอกแทน / แก้ไข) เลือกแผนกรายบรรทัดได้ = ลงต้นทุนแยกทีม
-import { api, money, esc, todayYMD, loadPettyCategories, state } from '../core.js?v=10.4.34';
-import { icon, catIcon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, debounce, on, $, $$ } from '../ui.js?v=10.4.34';
-import { DOCS, whtLines, roundNet, roundAdj, roundText, roundSeg } from './pv-common.js?v=10.4.34';
+import { api, money, esc, todayYMD, loadPettyCategories, state } from '../core.js?v=10.4.36';
+import { icon, catIcon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, debounce, on, $, $$ } from '../ui.js?v=10.4.36';
+import { DOCS, whtLines, roundNet, roundAdj, roundText, roundSeg } from './pv-common.js?v=10.4.36';
 
 // คำอธิบายหมวด: อะไรเข้าหมวดนี้บ้าง (การ์ดตอนชี้ที่ปุ่มหมวด + ใต้หมวดที่เลือก)
 const CAT_HINT = {
@@ -19,6 +19,7 @@ const CAT_HINT = {
   ENT: 'เช่น เลี้ยงรับรองลูกค้า ของขวัญ/ของฝากลูกค้า',
   TAXI: 'เช่น แท็กซี่ Grab / Bolt วินมอเตอร์ไซค์ (ไม่บังคับใบเสร็จ)',
   WELFARE: 'เช่น ขนม/อาหารประชุม ของเยี่ยมไข้ งานวันเกิดพนักงาน รับรองแขกเล็กน้อย',
+  TRAINING: 'เช่น ค่าลงทะเบียนอบรม / สัมมนา ค่าคอร์สเรียน ค่าวิทยากร ค่าสอบใบรับรอง (ระบุชื่อคนเข้าอบรมและชื่อหลักสูตรในรายละเอียด)',
   FEE: 'เช่น ค่าธรรมเนียมโอนเงิน ค่าอากรแสตมป์ ค่าธรรมเนียมราชการ ค่าบริการออนไลน์',
   OTHER: 'ค่าใช้จ่ายที่ไม่เข้าหมวดไหน — อธิบายในช่องรายละเอียดให้ชัด',
 };
@@ -29,6 +30,7 @@ const CAT_WORDS = {
   TRAVEL: ['ตั๋ว', 'เครื่องบิน', 'โรงแรม', 'ที่พัก', 'รถทัวร์', 'รถไฟ', 'hotel', 'flight', 'air ticket', 'airasia'],
   ENT: ['เลี้ยง', 'รับรองลูกค้า', 'ของขวัญ', 'ของฝาก', 'entertain'],
   WELFARE: ['ขนม', 'อาหารประชุม', 'เยี่ยมไข้', 'วันเกิด', 'พวงหรีด', 'ทำบุญ', 'สวัสดิการ'],
+  TRAINING: ['อบรม', 'สัมมนา', 'วิทยากร', 'หลักสูตร', 'คอร์ส', 'training', 'seminar', 'course'],
   SUPPLY: ['กระดาษ', 'ปากกา', 'แฟ้ม', 'หมึก', 'ซองเอกสาร', 'เครื่องเขียน', 'เมาส์', 'คีย์บอร์ด', 'ลวดเย็บ', 'stationery', 'toner'],
   NAMECARD: ['นามบัตร', 'name card', 'namecard', 'business card'],
   WATER: ['น้ำดื่ม', 'กาแฟ', 'ทิชชู', 'น้ำยา', 'ของใช้ในครัว', 'pantry'],
