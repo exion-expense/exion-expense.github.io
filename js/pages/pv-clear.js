@@ -5,10 +5,10 @@
 // ตาราง: เริ่มต้น 20 บรรทัดแบบกระชับ (บรรทัดว่างไม่นับ) · จอเล็กย่อเป็นบรรทัดเดียว แตะเพื่อกรอก · ใบเสร็จ = ติ๊กมี / ไม่มี (ไม่บังคับแนบไฟล์)
 // ช่อง Amount(Cur) / Currency (0080): ยอดเงินสกุลอื่น ไม่บังคับ กรอกคู่กัน · ยอดรวมคิดจากช่องบาท
 // วางจาก Excel: ปุ่มใต้ตาราง (หรือกดวางหลายช่องลงในตารางตรง ๆ) → ดูตัวอย่างก่อน แล้วต่อท้ายบรรทัดที่กรอกไว้ (pv-paste.js)
-import { api, money, fmtDate, esc, todayYMD, state } from '../core.js?v=10.4.39';
-import { icon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, skeleton, debounce, on, sheet, $, $$ } from '../ui.js?v=10.4.39';
-import { clrSummaryHtml } from './pv-common.js?v=10.4.39';
-import { parsePaste } from './pv-paste.js?v=10.4.39';
+import { api, money, fmtDate, esc, todayYMD, state } from '../core.js?v=10.4.40';
+import { icon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, skeleton, debounce, on, sheet, $, $$ } from '../ui.js?v=10.4.40';
+import { clrSummaryHtml } from './pv-common.js?v=10.4.40';
+import { parsePaste } from './pv-paste.js?v=10.4.40';
 
 const OTHER = '__other__', MIN_ROWS = 20, MAX_ROWS = 100;      // MAX_ROWS = เพดานของฐานข้อมูล (app.pv_adv_rows)
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;

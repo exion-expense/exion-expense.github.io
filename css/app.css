@@ -813,3 +813,37 @@ a.stat { text-decoration: none; color: inherit; display: block; }
 .adv-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; }
 .adv-item .adv-end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .adv-item .adv-btn { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ─── กรอกแทน (บัญชี) · ตารางหน้าตาเหมือนใบเบิกรายเดือน Excel ─── */
+.main:has(.xe-page) { max-width: none; }
+.xe-page { display: flex; flex-direction: column; gap: 16px; padding-bottom: 90px; }
+.xe-wrap { padding: 0; overflow: hidden; }
+.xe-scroll { overflow-x: auto; }
+table.xe { border-collapse: collapse; table-layout: fixed; min-width: 1360px; width: 100%; font-size: 13px; }
+.xe col.c-no { width: 38px; } .xe col.c-date { width: 112px; } .xe col.c-cust { width: 130px; } .xe col.c-cont { width: 115px; }
+.xe col.c-km { width: 60px; } .xe col.c-money { width: 80px; } .xe col.c-job { width: 90px; } .xe col.c-rmk { width: 140px; } .xe col.c-side { width: 210px; }
+.xe td, .xe th { border: 1px solid #c9ccd1; padding: 0; height: 32px; vertical-align: middle; }
+.xe .xe-out { border: 0; border-left: 2px solid var(--line); background: var(--surface-2); padding: 0 8px; }
+.xe tr.xe-title td:not(.xe-out) { border: 0; text-align: center; font-weight: 700; font-size: 17px; height: 36px; padding-top: 8px; }
+.xe tr.xe-sub td:not(.xe-out) { border: 0; text-align: center; font-weight: 700; font-size: 14px; letter-spacing: .5px; }
+.xe tr.xe-meta td:not(.xe-out) { border: 0; padding: 4px 8px; font-weight: 600; }
+.xe tr.xe-meta .xe-v { font-weight: 400; border-bottom: 1px dotted #9aa0a6 !important; }
+.xe tr.xe-h th { background: #d9d9d9; font-weight: 700; text-align: center; font-size: 12.5px; line-height: 1.2; padding: 4px 2px; }
+.xe tr.xe-h th.xe-out { background: var(--surface-2); color: var(--muted); font-weight: 600; text-align: left; }
+.xe-no { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.xe-in { width: 100%; height: 31px; border: 0; background: transparent; padding: 0 6px; font: inherit; color: var(--ink); outline: none; }
+.xe-in.r { text-align: right; font-variant-numeric: tabular-nums; }
+.xe-in:focus { background: #eef5ff; box-shadow: inset 0 0 0 2px #1a73e8; }
+.xe td.xe-dis { background: #f3f4f6; }
+.xe td.xe-calc { text-align: right; padding: 0 6px; }
+.xe tr.xe-r.on td:not(.xe-out):not(.xe-dis) { background: #fffef5; }
+.xe tr.xe-r.err td:not(.xe-out) { background: var(--bad-bg) !important; }
+.xe-side { display: flex; align-items: center; gap: 6px; }
+.xe-cat { flex: 1; min-width: 0; height: 28px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font: inherit; font-size: 12.5px; padding: 0 6px; }
+.xe-cat.empty { color: var(--muted); }
+.xe-rc { padding: 0 8px; height: 28px; } .xe-rc.has { color: var(--ok); border-color: var(--ok); }
+.xe .err-text { color: var(--bad); padding: 0 0 4px; line-height: 1.2; }
+.xe tr.xe-tot td:not(.xe-out) { background: #f1f3f4; font-weight: 700; padding: 0 6px; }
+.xe tr.xe-f td:not(.xe-out) { border: 0; padding: 2px 6px; }
+.xe tr.xe-g td:not(.xe-out) { padding-top: 6px; }
+.xe td.r { text-align: right; font-variant-numeric: tabular-nums; } .xe td.b { font-weight: 700; }
