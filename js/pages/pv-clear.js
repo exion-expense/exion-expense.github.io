@@ -5,10 +5,10 @@
 // ตาราง: เริ่มต้น 20 บรรทัดแบบกระชับ (บรรทัดว่างไม่นับ) · จอเล็กย่อเป็นบรรทัดเดียว แตะเพื่อกรอก · ใบเสร็จ = ติ๊กมี / ไม่มี (ไม่บังคับแนบไฟล์)
 // ช่อง Amount(Cur) / Currency (0080): ยอดเงินสกุลอื่น ไม่บังคับ กรอกคู่กัน · ยอดรวมคิดจากช่องบาท
 // วางจาก Excel: ปุ่มใต้ตาราง (หรือกดวางหลายช่องลงในตารางตรง ๆ) → ดูตัวอย่างก่อน แล้วต่อท้ายบรรทัดที่กรอกไว้ (pv-paste.js)
-import { api, money, fmtDate, esc, todayYMD, state } from '../core.js?v=10.4.37';
-import { icon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, skeleton, debounce, on, sheet, $, $$ } from '../ui.js?v=10.4.37';
-import { clrSummaryHtml } from './pv-common.js?v=10.4.37';
-import { parsePaste } from './pv-paste.js?v=10.4.37';
+import { api, money, fmtDate, esc, todayYMD, state } from '../core.js?v=10.4.39';
+import { icon, toast, toastError, confirmBox, busy, receiptPicker, errorBox, skeleton, debounce, on, sheet, $, $$ } from '../ui.js?v=10.4.39';
+import { clrSummaryHtml } from './pv-common.js?v=10.4.39';
+import { parsePaste } from './pv-paste.js?v=10.4.39';
 
 const OTHER = '__other__', MIN_ROWS = 20, MAX_ROWS = 100;      // MAX_ROWS = เพดานของฐานข้อมูล (app.pv_adv_rows)
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -200,6 +200,11 @@ export async function render(ctx) {
     el.innerHTML = `
     <div class="stack">
       ${headCard()}
+
+      <div class="alert warn">${icon('info')}<div><b>เงื่อนไขการแปลงอัตราแลกเปลี่ยน (Rate)</b>
+        <div>** ถ้าตัดบัตรเครดิต ให้ใช้ยอดที่ระบุตามบัตรเครดิต พร้อมแนบรายการที่บัตรเครดิตเรียกเก็บ</div>
+        <div>** ถ้าจ่ายเงินสด ให้ใช้ Rate ช่องอัตราขายถัวเฉลี่ย/Average Selling Rates วันสุดท้ายของทริปนั้น โดยยึด rate ของธนาคารแห่งประเทศไทยเท่านั้น</div>
+        <div>** ถ้าแลกเงิน ให้ใช้ Rate วันที่แลกเงิน</div></div></div>
 
       <div class="card pad stack-sm ${FX() ? 'cg-fx' : ''}">
         <div class="flex between wrap"><b>${dr ? 'รายการที่จ่ายจริง' : 'รายการที่ใช้จริง'}</b><span class="text-sm muted">กรอกเฉพาะบรรทัดที่ใช้ · บรรทัดว่างไม่ถูกนับ</span></div>
