@@ -2,9 +2,9 @@
 // · เลือกหมวดทางขวานอกตาราง · แนบใบเสร็จทางขวา (ไม่บังคับ) · วางข้อมูลจาก Excel ได้หลายบรรทัด
 // · บิลเป็นของพนักงานคนนั้น เข้าสายอนุมัติของเขาตามปกติ (RPC acct_submit_for · migration 0095)
 // · 0097: คนในตั้งค่า ACCT_ENTRY_MONTHLY_EMAIL (พี่โบ้) → ตารางยอดรวมรายเดือนแบบฟอร์ม "Monthly Expenses" · อนุมัติทันที (บัญชีตรวจเอง)
-import { api, state, money, esc, catName, loadCategories, todayYMD } from '../core.js?v=10.4.41';
-import { icon, toast, toastError, confirmBox, busy, receiptPicker, sheet, $, $$ } from '../ui.js?v=10.4.41';
-import { loadVisitRules, VISIT } from './submit.js?v=10.4.41';
+import { api, state, money, esc, catName, loadCategories, todayYMD } from '../core.js?v=10.4.42';
+import { icon, toast, toastError, confirmBox, busy, receiptPicker, sheet, $, $$ } from '../ui.js?v=10.4.42';
+import { loadVisitRules, VISIT } from './submit.js?v=10.4.42';
 
 const START_ROWS = 17, MAX_ROWS = 60;
 const ALLOW = { CAR: 'car', MOBILE: 'mob', OVERSEAS: 'mob', APT: 'apt' };   // ค่าเหมาจ่าย → ท้ายฟอร์ม

@@ -1,7 +1,7 @@
 // บัญชี · โอนเงิน — บอร์ดรายคนต่อเดือน: ยังไม่ขอ → รออนุมัติ → รอโอน → โอนแล้ว + ส่งสรุปให้ CEO
 // แถบแผนก (ซ้าย/บน) เลือกแผนกแล้วดูยอด · ส่ง CEO ทีละแผนก · VIEWER เปิดได้แบบดูอย่างเดียว (canAct = false)
-import { api, money, compact, fmtDate, fmtDateTime, esc, initials, monthLabel, catName, statusBadge, loadCategories } from '../core.js?v=10.4.41';
-import { icon, catIcon, requestRow, toast, toastError, confirmBox, promptBox, sheet, withBtn, monthNav, shiftMonth, empty, errorBox, lightbox, on, debounce } from '../ui.js?v=10.4.41';
+import { api, money, compact, fmtDate, fmtDateTime, esc, initials, monthLabel, catName, statusBadge, loadCategories } from '../core.js?v=10.4.42';
+import { icon, catIcon, requestRow, toast, toastError, confirmBox, promptBox, sheet, withBtn, monthNav, shiftMonth, empty, errorBox, lightbox, on, debounce } from '../ui.js?v=10.4.42';
 
 const STAGE = {
   ready: ['รอโอน', 'b-approved'], export: ['รออนุมัติ', 'b-pending'], bills: ['บิลรออนุมัติ', 'b-violet'],
@@ -256,16 +256,20 @@ export async function render(ctx) {
           <dt>ยอดอนุมัติ</dt><dd class="amount">${money(d.approvedTotal)} บาท</dd>
           ${Number(d.pendingTotal) > 0 ? `<dt>ยอดรออนุมัติ</dt><dd class="amount warn-text">${money(d.pendingTotal)} บาท</dd>` : ''}
           ${d.exportTotal != null ? `<dt>ยอดในใบขอเบิก</dt><dd class="amount">${money(d.exportTotal)} บาท</dd>` : ''}
+          ${(d.outside || []).length ? `<dt>นอกใบขอเบิก</dt><dd class="amount muted">${money(d.outsideTotal)} บาท · ${d.outside.length} รายการ (ไม่ออกใน Excel รอบนี้)</dd>` : ''}
         </dl>
         ${items.some((r) => (r.receipt_paths || []).length) ? '<p class="hint">แตะรายการที่มีไฟล์แนบเพื่อดูใบเสร็จ</p>' : ''}
         <div class="card">${items.length || autos.length ? `<div class="list">
-          ${items.map((r, i) => requestRow(r, { attrs: `data-ri="${i}"` }) + (canAct() && (r.status === 'Approved' || r.status === 'Pending')
+          ${items.map((r, i) => requestRow(r, { attrs: `data-ri="${i}"`, purpose: true }) + (canAct() && (r.status === 'Approved' || r.status === 'Pending')
             ? `<div class="row-act">${r.acct_edit_note ? `<span class="text-xs muted grow">${esc(r.acct_edit_note)}</span>` : ''}
               <button type="button" class="btn btn-ghost btn-sm" data-edit="${i}">${icon('edit', 'sm')} แก้ไข</button>
               ${r.status === 'Approved' && !String(r.batch_id || '').startsWith('AUTO-') ? `<button type="button" class="btn btn-ghost btn-sm" data-ret="${i}">${icon('rotate-ccw', 'sm')} ตีกลับให้แก้</button>` : ''}</div>` : '')).join('')}
           ${autos.map((a) => `<div class="row">${catIcon(a.category)}<div class="row-main"><div class="row-title">${esc(catName(a.category))}</div><div class="row-sub">ค่าเหมาจ่ายรายเดือน (อัตโนมัติ)</div></div>
             <div class="row-end"><span class="amount">${money(a.amount)}</span><span class="badge b-info plain">อัตโนมัติ</span></div></div>`).join('')}
         </div>` : empty({ ic: 'receipt', title: 'ไม่มีรายการ' })}</div>
+        ${(d.outside || []).length ? `<div class="alert neutral">${icon('info')}<div><b>อนุมัติแล้ว แต่ไม่อยู่ในใบขอเบิกนี้ ${d.outside.length} รายการ · ${money(d.outsideTotal)} บาท</b>
+          <div class="text-sm">ไม่ออกใน Excel รอบนี้ — ส่วนใหญ่เป็นบิลที่บัญชีตีกลับออกจากใบ หรือส่งหลังขอเบิก · จะไปรวมในใบขอเบิกรอบถัดไป</div></div></div>
+          <div class="card"><div class="list">${d.outside.map((r, i) => requestRow(r, { attrs: `data-ro="${i}"`, purpose: true })).join('')}</div></div>` : ''}
         ${d.exportId && d.exportStatus === 'Approved' ? `<button class="btn btn-secondary btn-block" data-xls="${esc(d.exportId)}" data-busy="กำลังสร้างไฟล์…">${icon('download')} ดาวน์โหลดฟอร์มขอเบิกตัวจริง</button>` : ''}
       </div>`;
       s.el.addEventListener('click', async (e) => {
@@ -283,8 +287,8 @@ export async function render(ctx) {
         }
         const x = e.target.closest('[data-xls]');
         if (x) { try { const meta = await withBtn(x, () => api.excel({ type: 'staff_form', kind: 'final', exportId: x.dataset.xls })); if (meta) toast(`ดาวน์โหลดแล้ว · ${meta.filename}`); } catch (err) { toastError(err); } return; }
-        const r = e.target.closest('[data-ri]');
-        if (r) { const paths = items[+r.dataset.ri].receipt_paths || []; if (paths.length) lightbox(paths, 0); else toast('รายการนี้ไม่มีไฟล์แนบ', 'info'); }
+        const r = e.target.closest('[data-ri]') || e.target.closest('[data-ro]');
+        if (r) { const it = r.dataset.ri != null ? items[+r.dataset.ri] : (d.outside || [])[+r.dataset.ro]; const paths = it?.receipt_paths || []; if (paths.length) lightbox(paths, 0); else toast('รายการนี้ไม่มีไฟล์แนบ', 'info'); }
       });
     } catch (e) {
       if (s.el.isConnected) s.el.querySelector('.sheet-body').innerHTML = `<div class="alert bad">${icon('alert')}<div>${esc(e.message)}</div></div>`;

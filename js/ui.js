@@ -1,8 +1,8 @@
 // ════════════════════════════════════════════════════════════════════
 //  ui.js — ชิ้นส่วนหน้าจอที่ใช้ร่วมกัน (dialog / toast / รูปใบเสร็จ / ลายเซ็น / ช่องว่าง)
 // ════════════════════════════════════════════════════════════════════
-import { icon, catIcon } from './icons.js?v=10.4.41';
-import { api, esc, money, kmText, fmtDate, catName, requestBadge } from './core.js?v=10.4.41';
+import { icon, catIcon } from './icons.js?v=10.4.42';
+import { api, esc, money, kmText, fmtDate, catName, requestBadge } from './core.js?v=10.4.42';
 export { icon, catIcon, esc };
 
 /** html`...` — ค่าที่แทรกถูก escape อัตโนมัติ · array ต่อกันให้ · raw(x) = ไม่ escape */
@@ -128,8 +128,8 @@ export function skeleton(rows = 5) {
 }
 
 // ─────────────── แถวคำขอเบิก (ใช้หลายหน้า) ───────────────
-/** แถวรายการเบิก 1 รายการ · opts: {who: แสดงชื่อพนักงาน, href, select: checkbox, attrs} */
-export function requestRow(r, { who = false, href = '', select = false, checked = false, attrs = '' } = {}) {
+/** แถวรายการเบิก 1 รายการ · opts: {who: แสดงชื่อพนักงาน, href, select: checkbox, attrs, purpose: แสดง Purpose ของค่ารับรอง (หน้าบัญชี)} */
+export function requestRow(r, { who = false, href = '', select = false, checked = false, attrs = '', purpose = false } = {}) {
   const tag = href ? 'a' : 'div';
   const desc = r.venue || r.customer || (r.origin && r.destination ? `${r.origin} → ${r.destination}` : '') || r.occasion || '';
   const km = r.mileage_km ? ` · ${kmText(r.mileage_km)} กม.` : '';
@@ -141,6 +141,7 @@ export function requestRow(r, { who = false, href = '', select = false, checked 
     <div class="row-main">
       <div class="row-title">${who ? `${esc(r.staff_name)} · ` : ''}${esc(catName(r.category))}</div>
       <div class="row-sub">${fmtDate(r.expense_date)}${desc ? ' · ' + esc(desc) : ''}${km}${files}${back}</div>
+      ${purpose && ['ENT', 'GOLF'].includes(String(r.category || '').toUpperCase()) ? `<div class="row-sub"><b>Purpose:</b> ${r.occasion ? esc(r.occasion) : '<span class="warn-text">ไม่ได้ระบุ</span>'}${r.attendees ? ` · ผู้ร่วม: ${esc(r.attendees)}` : ''}</div>` : ''}
     </div>
     <div class="row-end"><span class="amount">${money(r.status === 'PreApprove' && r.preapprove_budget ? r.preapprove_budget : r.amount)}</span>${requestBadge(r)}${String(r.batch_id || '').startsWith('AUTO-') ? '<span class="badge b-info plain">อัตโนมัติ</span>' : ''}</div>
   </${tag}>`;
