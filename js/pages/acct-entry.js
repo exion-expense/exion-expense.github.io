@@ -1,9 +1,10 @@
 // กรอกแทน (บัญชี) — บัญชีกรอกบิลค่าใช้จ่ายแทนพนักงาน 1 คน ในตารางหน้าตาเหมือนใบเบิกรายเดือน (EXPENSE CLAIM FORM)
 // · เลือกหมวดทางขวานอกตาราง · แนบใบเสร็จทางขวา (ไม่บังคับ) · วางข้อมูลจาก Excel ได้หลายบรรทัด
 // · บิลเป็นของพนักงานคนนั้น เข้าสายอนุมัติของเขาตามปกติ (RPC acct_submit_for · migration 0095)
-import { api, state, money, esc, catName, loadCategories, todayYMD } from '../core.js?v=10.4.40';
-import { icon, toast, toastError, confirmBox, busy, receiptPicker, sheet, $, $$ } from '../ui.js?v=10.4.40';
-import { loadVisitRules, VISIT } from './submit.js?v=10.4.40';
+// · 0097: คนในตั้งค่า ACCT_ENTRY_MONTHLY_EMAIL (พี่โบ้) → ตารางยอดรวมรายเดือนแบบฟอร์ม "Monthly Expenses" · อนุมัติทันที (บัญชีตรวจเอง)
+import { api, state, money, esc, catName, loadCategories, todayYMD } from '../core.js?v=10.4.41';
+import { icon, toast, toastError, confirmBox, busy, receiptPicker, sheet, $, $$ } from '../ui.js?v=10.4.41';
+import { loadVisitRules, VISIT } from './submit.js?v=10.4.41';
 
 const START_ROWS = 17, MAX_ROWS = 60;
 const ALLOW = { CAR: 'car', MOBILE: 'mob', OVERSEAS: 'mob', APT: 'apt' };   // ค่าเหมาจ่าย → ท้ายฟอร์ม
@@ -33,6 +34,26 @@ const dEn = (iso) => { const [y, m, d] = String(iso || '').split('-').map(Number
 const newBatch = () => 'ACCT-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
 const blank = () => ({ date: '', customer: '', contact: '', km: '', amount: '', job: '', remark: '', cat: '', nFiles: 0, rp: null, rpBox: null });
 const filled = (r) => !!(r.cat || r.amount || r.km || r.customer || r.contact || r.job || r.remark || r.nFiles);
+// 0097: แถวของฟอร์ม Monthly Expenses (ผู้บริหาร) · col = คอลัมน์ในฟอร์ม · pick = หมวดในระบบ (ใช้ตัวแรกที่มี) · free = พิมพ์รายละเอียดเอง
+const M_COLS = [['car', 'Car Allow.'], ['fuel', 'Fuel Allow.'], ['exp', 'Express Way'], ['mob', 'Mobile Phone'], ['ent', 'Entertain'], ['other', 'Other']];
+const M_ROWS = [
+  { lab: 'Car Allow', col: 'car', pick: ['CAR'] },
+  { lab: 'Fuel', col: 'fuel', pick: ['FUEL'] },
+  { lab: 'Express Way', col: 'exp', pick: ['EXPRESS', 'TOLL'] },
+  { lab: 'Mobile Phone', col: 'mob', pick: ['MOBILE'] },
+  { lab: 'Entertain', col: 'ent', pick: ['ENT'] },
+  { lab: 'Entertain - Golf', col: 'ent', pick: ['GOLF', 'ENT'] },
+  { lab: 'Other ( Hotel )', col: 'other', pick: ['HOTEL', 'OTHER'] },
+  { lab: 'Other ( Taxi )', col: 'other', pick: ['TAXI', 'TRAVEL', 'OTHER'] },
+  { lab: 'Other ( Car Park )', col: 'other', pick: ['PARK', 'OTHER'] },
+  { lab: 'Other', col: 'other', pick: ['OTHER'], free: true },
+  { lab: 'Other', col: 'other', pick: ['OTHER'], free: true },
+  { lab: 'Other', col: 'other', pick: ['OTHER'], free: true },
+];
+const ymNow = () => todayYMD().slice(0, 7);
+const ymPrev = () => { const [y, m] = ymNow().split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+/** วันที่ของบิลรายเดือน = วันสุดท้ายของเดือน (ถ้าเป็นเดือนนี้ = วันนี้) */
+const ymDate = (ym) => { const [y, m] = ym.split('-').map(Number); const last = `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; return last > todayYMD() ? todayYMD() : last; };
 const num = (v) => { const n = Number(String(v ?? '').replace(/[, ]/g, '')); return Number.isFinite(n) ? n : 0; };
 
 export async function render(ctx) {
@@ -44,7 +65,10 @@ export async function render(ctx) {
   const [cats, staff] = await Promise.all([loadCategories(), api.rpc('acct_entry_staff', {}, { ttl: 300 }), loadVisitRules()]);
   if (!ctx.alive()) return;
 
-  const S = { who: null, rows: [], batch: newBatch(), sending: false };
+  const S = { who: null, rows: [], batch: newBatch(), sending: false, ym: ymPrev(), m: M_ROWS.map((x) => ({ ...x, amt: '', txt: '' })) };
+  const anyCat = (cats || []).filter((c) => c.active !== false).map((c) => String(c.code).toUpperCase());
+  const mCode = (r) => r.pick.find((c) => anyCat.includes(c) && !(S.who?.auto || []).includes(c)) || '';
+  const mAuto = (r) => r.pick.some((c) => (S.who?.auto || []).includes(c)) && r.col !== 'other';
   const allCats = (cats || []).filter((c) => c.active !== false && !['ENT', 'GOLF'].includes(String(c.code).toUpperCase()));
   const pickable = () => allCats.filter((c) => !(S.who?.auto || []).includes(String(c.code).toUpperCase()));
   const hasCat = (code) => pickable().some((c) => String(c.code).toUpperCase() === code);
@@ -64,7 +88,7 @@ export async function render(ctx) {
     <div class="xe-wrap card">
       <div class="xe-scroll"><table class="xe" data-sheet></table></div>
     </div>
-    <div class="flex between wrap gap-8">
+    <div class="flex between wrap gap-8" data-normal>
       <div class="flex wrap gap-8"><button type="button" class="btn btn-secondary btn-sm" data-act="add">${icon('plus', 'sm')} เพิ่ม 5 บรรทัด</button>
         <button type="button" class="btn btn-secondary btn-sm" data-act="clear">${icon('trash', 'sm')} ล้างตาราง</button></div>
       <span class="text-sm muted">เลือกหมวดทางขวาของแต่ละบรรทัด · วางข้อมูลที่ copy จาก Excel ได้ (คลิกช่องวันที่ แล้วกด Ctrl/⌘+V)</span>
@@ -131,6 +155,8 @@ export async function render(ctx) {
       <tr class="xe-f xe-g"><td colspan="9"></td><td colspan="2" class="r b">GRAND TOTAL</td><td class="r b">${money(grand)}${t.km ? '<div class="muted text-sm">+ ค่าน้ำมัน</div>' : ''}</td><td></td><td class="xe-out"></td></tr>`;
   }
   function paint() {
+    $$('[data-normal]', el).forEach((x) => x.classList.toggle('hidden', isM()));
+    if (isM()) return mPaint();
     tbl.innerHTML = head() + S.rows.map(rowHtml).join('') + foot();
     S.rows.forEach((r, i) => { if (r.rpBox) r.rpBox.dataset.row = i; });
     summary();
@@ -154,6 +180,75 @@ export async function render(ctx) {
     $('[data-count]', el).textContent = `${used.length} บรรทัด${S.who ? ' · ' + S.who.name : ''}`;
     $('[data-total]', el).textContent = `${money(sum)} บาท${fuel ? ' + ค่าน้ำมัน' : ''}`;
     saveDraft();
+  }
+
+  // ───── 0097: ตารางยอดรวมรายเดือน (Monthly Expenses) ─────
+  const isM = () => !!S.who?.monthly;
+  function mPaint() {
+    const who = S.who; const [y, mo] = S.ym.split('-').map(Number);
+    const t = Object.fromEntries(M_COLS.map(([k]) => [k, 0]));
+    S.m.forEach((r) => { if (mCode(r)) t[r.col] += num(r.amt); });
+    const grand = Object.values(t).reduce((a, b) => a + b, 0);
+    const m = (v) => (v ? money(v) : '');
+    tbl.innerHTML = `<colgroup><col class="c-no"><col class="c-mdesc">${M_COLS.map(() => '<col class="c-money">').join('')}<col class="c-side"></colgroup>
+      <tr class="xe-title"><td colspan="8">EXION THAILAND COMPANY LIMITED</td><td class="xe-out"></td></tr>
+      <tr class="xe-sub"><td colspan="8">Monthly Expenses : <input class="xe-in xe-month" type="month" data-ym max="${ymNow()}" value="${esc(S.ym)}"> <span class="muted text-sm">(${esc(MONTH_EN[mo - 1])} ${y})</span></td><td class="xe-out"><button type="button" class="btn btn-secondary btn-sm" data-mxl title="ฟอร์ม Monthly Expenses จากบิลที่อนุมัติแล้วของเดือนนี้">${icon('download', 'sm')} Excel เดือนนี้</button></td></tr>
+      <tr class="xe-meta"><td colspan="2">Name :</td><td colspan="6" class="xe-v">${esc(who.fullName || who.name)}</td><td class="xe-out"></td></tr>
+      <tr class="xe-h"><th>No</th><th>Description</th>${M_COLS.map(([, l]) => `<th>${esc(l)}</th>`).join('')}<th class="xe-out">หมวดในระบบ</th></tr>
+      ${S.m.map((r, i) => {
+        const code = mCode(r), auto = mAuto(r);
+        return `<tr class="xe-r ${num(r.amt) > 0 ? 'on' : ''}" data-m="${i}"><td class="xe-no">${i + 1}</td>
+          <td>${r.free ? `<input class="xe-in" data-mf="txt" placeholder="Other (…)" value="${esc(r.txt)}">` : esc(r.lab)}</td>
+          ${M_COLS.map(([k]) => k !== r.col ? '<td class="xe-dis"></td>'
+            : (!code || auto) ? `<td class="xe-dis" title="${auto ? 'ลงให้อัตโนมัติทุกเดือนแล้ว' : 'ไม่มีหมวดนี้ในระบบ'}"></td>`
+            : `<td><input class="xe-in r" inputmode="decimal" data-mf="amt" value="${esc(r.amt)}"></td>`).join('')}
+          <td class="xe-out text-sm muted">${auto ? 'ลงให้อัตโนมัติแล้ว' : code ? esc(catName(code)) : 'ไม่มีหมวดในระบบ'}</td></tr>`;
+      }).join('')}
+      <tr class="xe-tot"><td colspan="2">Total</td>${M_COLS.map(([k]) => `<td class="r">${m(t[k])}</td>`).join('')}<td class="xe-out"></td></tr>
+      <tr class="xe-f xe-g"><td colspan="2" class="r b">Grand Total</td><td colspan="6" class="r b">${money(grand)}</td><td class="xe-out"></td></tr>`;
+    $('[data-count]', el).textContent = `${S.m.filter((r) => mCode(r) && num(r.amt) > 0).length} หมวด · ${who.name} · ${MONTH_EN[mo - 1]} ${y}`;
+    $('[data-total]', el).textContent = `${money(grand)} บาท`;
+  }
+  function mTotals() { const a = document.activeElement; const sel = a?.closest?.('tr[data-m]') ? [a.closest('tr[data-m]').dataset.m, a.dataset.mf, a.selectionStart] : null;
+    mPaint(); if (sel) { const n = $(`tr[data-m="${sel[0]}"] [data-mf="${sel[1]}"]`, tbl); if (n) { n.focus(); try { n.setSelectionRange(sel[2], sel[2]); } catch { /* */ } } } }
+  tbl.addEventListener('input', (e) => {
+    const t = e.target; const tr = t.closest('tr[data-m]'); if (!tr || !isM()) return;
+    S.m[+tr.dataset.m][t.dataset.mf] = t.value; mTotals();
+  });
+  tbl.addEventListener('change', (e) => {
+    if (!isM() || !e.target.matches('[data-ym]')) return;
+    const v = e.target.value; if (!v || v > ymNow()) { toast('เลือกเดือนที่ผ่านมาแล้วหรือเดือนนี้', 'bad'); e.target.value = S.ym; return; }
+    S.ym = v; mPaint();
+  });
+  tbl.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-mxl]'); if (!b || !isM()) return;
+    const [y, mo] = S.ym.split('-').map(Number);
+    b.disabled = true;
+    try { await api.excel({ type: 'exec_monthly', staffEmail: S.who.email, year: y, month: mo }); } catch (err) { toastError(err); } finally { b.disabled = false; }
+  });
+  async function mSubmit(force) {
+    const used = S.m.filter((r) => mCode(r) && !mAuto(r) && num(r.amt) > 0);
+    if (!used.length) { toast('ยังไม่ได้ใส่ยอด', 'bad'); return; }
+    const bad = S.m.find((r) => String(r.amt).trim() !== '' && !(num(r.amt) > 0));
+    if (bad) { toast(`${bad.free ? bad.txt || 'Other' : bad.lab}: ยอดไม่ถูกต้อง`, 'bad'); return; }
+    const [y, mo] = S.ym.split('-').map(Number); const date = ymDate(S.ym);
+    if (!force && !(await confirmBox({ title: `ส่งยอด ${MONTH_EN[mo - 1]} ${y} ของ ${S.who.name}?`,
+      message: `${used.length} หมวด · ${$('[data-total]', el).textContent}\nบิลลงวันที่ ${date} · อนุมัติทันที (บัญชีตรวจเอง ไม่ต้องมีคนอนุมัติ)`, ok: 'ส่งยอด' }))) return;
+    S.sending = true;
+    try {
+      const res = await busy('กำลังบันทึก…', () => api.rpc('acct_submit_for', { p: { staffEmail: S.who.email, batchId: S.batch, force,
+        items: used.map((r) => ({ category: mCode(r), expenseDate: date, amount: num(r.amt), venue: r.free ? (r.txt.trim() || 'Other') : r.lab, receiptPaths: [] })) } }));
+      if (res?.duplicate?.length) {
+        const lines = res.duplicate.map((d) => `• ${catName(d.category)} ${d.date} ${money(d.amount)} บาท (มีอยู่แล้ว ${d.id})`).join('\n');
+        S.sending = false;
+        if (await confirmBox({ title: 'อาจซ้ำกับบิลที่มีอยู่แล้ว', message: lines + '\n\nยืนยันส่งทั้งหมด?', ok: 'ส่งเลย' })) return mSubmit(true);
+        return;
+      }
+      const who = S.who; S.batch = newBatch(); S.m = M_ROWS.map((x) => ({ ...x, amt: '', txt: '' })); mPaint();
+      $('[data-draft]', el).innerHTML = `<div class="alert ok">${icon('check')}<div><b>บันทึกยอด ${esc(MONTH_EN[mo - 1])} ${y} ของ ${esc(who.name)} แล้ว ${(res.items || []).length} หมวด · ${money(res.total)} บาท</b>
+        <div class="text-sm">${res.alreadySubmitted ? 'ชุดนี้ส่งไปแล้วก่อนหน้า (ไม่บันทึกซ้ำ)' : 'อนุมัติแล้ว (บัญชีตรวจ)'} · ${esc(who.name)} ได้รับแจ้งเตือนแล้ว</div></div></div>`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { toastError(e); } finally { S.sending = false; }
   }
 
   // ───── ร่างในเครื่อง (ไม่รวมไฟล์แนบ) ─────
@@ -197,6 +292,7 @@ export async function render(ctx) {
       const auto = (s.auto || []).map((c) => catName(c));
       info.innerHTML = `บิลจะเป็นของ <b>${esc(s.fullName || s.name)}</b>${s.department ? ' · ' + esc(s.department) : ''}${auto.length ? ` · ${esc(auto.join(', '))} ลงให้อัตโนมัติทุกเดือนแล้ว (ไม่มีในรายการหมวด)` : ''}`;
       for (const r of S.rows) if (r.cat && !hasCat(r.cat)) r.cat = '';
+      if (s.monthly) info.innerHTML += ` · <b>กรอกยอดรวมรายเดือน</b> ต่อหมวด · ค่ารับรองได้ · อนุมัติทันที (บัญชีตรวจเอง)`;
     }
     paint();
   }
@@ -283,7 +379,7 @@ export async function render(ctx) {
       if (S.rows.some(filled) && !(await confirmBox({ title: 'ล้างทั้งตาราง?', message: 'ข้อมูลที่กรอกและใบเสร็จที่แนบไว้จะหายทั้งหมด', ok: 'ล้าง', danger: true }))) return;
       S.rows = []; for (let k = 0; k < START_ROWS; k++) S.rows.push(blank()); paint();
     }
-    if (b.dataset.act === 'submit') submit(false);
+    if (b.dataset.act === 'submit') { if (isM()) mSubmit(false); else submit(false); }
   });
 
   // ───── ตรวจ + ส่ง ─────

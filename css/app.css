@@ -822,6 +822,7 @@ a.stat { text-decoration: none; color: inherit; display: block; }
 table.xe { border-collapse: collapse; table-layout: fixed; min-width: 1360px; width: 100%; font-size: 13px; }
 .xe col.c-no { width: 38px; } .xe col.c-date { width: 112px; } .xe col.c-cust { width: 130px; } .xe col.c-cont { width: 115px; }
 .xe col.c-km { width: 60px; } .xe col.c-money { width: 80px; } .xe col.c-job { width: 90px; } .xe col.c-rmk { width: 140px; } .xe col.c-side { width: 210px; }
+.xe col.c-mdesc { width: 220px; } .xe input.xe-month { width: 150px; display: inline-block; border: 1px solid #c9ccd1; border-radius: 4px; padding: 0 4px; font: inherit; }
 .xe td, .xe th { border: 1px solid #c9ccd1; padding: 0; height: 32px; vertical-align: middle; }
 .xe .xe-out { border: 0; border-left: 2px solid var(--line); background: var(--surface-2); padding: 0 8px; }
 .xe tr.xe-title td:not(.xe-out) { border: 0; text-align: center; font-weight: 700; font-size: 17px; height: 36px; padding-top: 8px; }
